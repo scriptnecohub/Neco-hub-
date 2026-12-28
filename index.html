@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neco Hub</title>
+<meta name="claude:search" content="Site do Neco Hub, um script de personalização para jogos no Roblox Studio. Mostra o que dá pra mudar no hub, os créditos e onde avisar bugs. Visual verde escuro e dourado.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--fundo:#0a180e;--feltro:#183e20;--ouro:#f5c846;--creme:#fff0aa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--creme);font:500 17px/1.6 Nunito,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:40px 20px}
+h1,h2{font-family:"Lilita One",system-ui,sans-serif;font-weight:400;color:var(--ouro);line-height:1.05}
+h1{font-size:clamp(56px,18vw,120px);margin:0 0 12px;text-shadow:0 6px 0 var(--feltro)}
+h2{font-size:30px;margin:48px 0 12px}
+dl{margin:0;border-top:2px solid var(--ouro)}
+div.linha{display:grid;grid-template-columns:8.5em 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--feltro)}
+dt{font-weight:800;color:var(--ouro)}
+dd{margin:0}
+.botao{border:0;cursor:pointer;font-family:inherit;font-size:inherit;display:inline-block;background:var(--ouro);color:var(--fundo);padding:12px 24px;border-radius:999px;font-weight:800;text-decoration:none}
+.botao:focus-visible{outline:3px solid var(--creme);outline-offset:3px}
+textarea{display:block;width:100%;height:220px;margin-top:12px;padding:12px;background:var(--feltro);color:var(--creme);border:2px solid var(--ouro);border-radius:12px;font:13px/1.5 ui-monospace,monospace;white-space:pre}
+</style>
+</head>
+<body>
+<main>
+<h1>Neco Hub</h1>
+<p>Um script para deixar o seu jogo no Roblox Studio com a sua cara. Ele é novo e ainda está em teste.</p>
+
+<h2>Script do hub</h2>
+<p>No Roblox Studio, cole num LocalScript em StarterPlayerScripts e aperte Play.</p>
+<button class="botao" data-de="c1">Copiar código</button>
+<textarea id="c1" readonly spellcheck="false" aria-label="Script do hub">-- NECO HUB | LocalScript em StarterPlayer &gt; StarterPlayerScripts
+local IMAGEM_FECHADO = "70670361408640" -- ID da imagem do Neco Arc (só números)
+local IMAGEM_ABERTO = ""  -- 2ª imagem (opcional)
+local SOM_ID = "7911099810"
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- tema Neco Arc agiota: verde escuro, dourado e creme
+local VERDE, FUNDO, CARTAO = Color3.fromRGB(45, 140, 55), Color3.fromRGB(10, 24, 14), Color3.fromRGB(24, 62, 32)
+local DOURADO, CREME = Color3.fromRGB(245, 200, 70), Color3.fromRGB(255, 240, 170)
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "NecoHub", false, 100
+
+local function criar(classe, props, pai)
+	local o = Instance.new(classe)
+	for k, v in props do o[k] = v end
+	if o:IsA("GuiObject") then
+		Instance.new("UICorner", o).CornerRadius = UDim.new(0, 8)
+	end
+	o.Parent = pai
+	return o
+end
+
+local function texto(classe, txt, pai, props)
+	local o = criar(classe, {Text = txt, Font = Enum.Font.GothamBold, TextSize = 14,
+		TextColor3 = CREME, BackgroundColor3 = CARTAO,
+		Size = UDim2.new(1, -8, 0, 34), TextWrapped = true}, pai)
+	for k, v in props or {} do o[k] = v end
+	return o
+end
+
+local escolhas, aplicadores = {}, {}
+local function avisar(msg)
+	local aviso = criar("TextLabel", {Text = msg, Font = Enum.Font.GothamBold, TextSize = 14,
+		TextColor3 = Color3.fromRGB(255, 240, 170), BackgroundColor3 = Color3.fromRGB(24, 62, 32),
+		Size = UDim2.fromOffset(220, 36), AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -12, 0.75, 0)}, gui)
+	game:GetService("Debris"):AddItem(aviso, 2)
+end
+local function opcao(b, grupo, fn) -- botão que entra no "salvar"
+	local nome = b.Text
+	aplicadores[grupo .. "|" .. nome] = fn
+	b.Activated:Connect(function()
+		escolhas[grupo] = nome
+		fn()
+		avisar(nome .. ": aplicado!")
+	end)
+end
+
+-- janela
+local janela = criar("Frame", {Size = UDim2.fromOffset(430, 300), AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = FUNDO, Visible = false}, gui)
+criar("UIStroke", {Color = DOURADO, Thickness = 2}, janela)
+texto("TextLabel", "Neco Hub", janela, {Size = UDim2.new(1, -90, 0, 34), BackgroundTransparency = 1, TextSize = 18, TextColor3 = DOURADO})
+local minimizar = texto("TextButton", "_", janela, {Size = UDim2.fromOffset(34, 28), Position = UDim2.new(1, -78, 0, 4)})
+local fechar = texto("TextButton", "X", janela, {Size = UDim2.fromOffset(34, 28), Position = UDim2.new(1, -40, 0, 4)})
+
+local paginas = {}
+-- menu lateral que rola
+local menu = criar("ScrollingFrame", {Position = UDim2.fromOffset(6, 40), Size = UDim2.new(0, 98, 1, -46),
+	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = DOURADO,
+	CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, janela)
+criar("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, menu)
+local function pagina(nome, ordem)
+	local p = criar("ScrollingFrame", {Position = UDim2.fromOffset(106, 40), Size = UDim2.new(1, -112, 1, -46),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = DOURADO,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = ordem == 1}, janela)
+	criar("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, p)
+	table.insert(paginas, p)
+	texto("TextButton", nome, menu, {LayoutOrder = ordem,
+		Size = UDim2.fromOffset(92, 38), TextSize = 13}).Activated:Connect(function()
+		for _, outra in paginas do outra.Visible = outra == p end
+	end)
+	return p
+end
+
+local inicio = pagina("Início", 1)
+local pSom = pagina("Som", 2)
+local pAnim = pagina("Animações", 3)
+local pFontes = pagina("Fontes", 4)
+
+-- PÁGINA 1: perfil
+criar("ImageLabel", {Size = UDim2.fromOffset(64, 64), BackgroundColor3 = CARTAO,
+	Image = "rbxthumb://type=AvatarHeadShot&amp;id=" .. player.UserId .. "&amp;w=150&amp;h=150"}, inicio)
+texto("TextLabel", player.DisplayName .. " (@" .. player.Name .. ")", inicio)
+local amigos = texto("TextLabel", "Amigos: carregando...", inicio, {Size = UDim2.new(1, -8, 0, 50)})
+
+task.spawn(function()
+	local ok, resultado = pcall(function()
+		local paginasAmigos = Players:GetFriendsAsync(player.UserId)
+		local total = 0
+		while true do
+			total += #paginasAmigos:GetCurrentPage()
+			if paginasAmigos.IsFinished then break end
+			paginasAmigos:AdvanceToNextPageAsync()
+		end
+		local noServer = 0
+		for _, outro in Players:GetPlayers() do
+			if outro ~= player and player:IsFriendsWith(outro.UserId) then noServer += 1 end
+		end
+		return "Amigos: " .. total .. "\nNo servidor: " .. noServer
+	end)
+	amigos.Text = ok and resultado or "Amigos: não deu pra carregar"
+end)
+
+-- PÁGINA 2: som do pulo
+local som = criar("Sound", {SoundId = "rbxassetid://" .. SOM_ID, Volume = 1}, gui)
+local somLigado = false
+local botaoSom = texto("TextButton", "Som do pulo: DESLIGADO", pSom)
+botaoSom.Activated:Connect(function()
+	somLigado = not somLigado
+	botaoSom.Text = "Som do pulo: " .. (somLigado and "LIGADO" or "DESLIGADO")
+	botaoSom.BackgroundColor3 = somLigado and VERDE or CARTAO
+	if somLigado then som:Play() end
+end)
+local caixaSom = texto("TextBox", "", pSom, {PlaceholderText = "Outro ID de som", ClearTextOnFocus = false})
+caixaSom.FocusLost:Connect(function()
+	local id = caixaSom.Text:match("%d+")
+	if id then som.SoundId = "rbxassetid://" .. id end
+end)
+
+-- som pro servidor todo (só no seu jogo, precisa do Script do servidor)
+local botaoServ = texto("TextButton", "Som pra todo o servidor", pSom)
+botaoServ.Activated:Connect(function()
+	local evento = game:GetService("ReplicatedStorage"):FindFirstChild("SomNeco")
+	if evento then
+		evento:FireServer()
+	else
+		botaoServ.Text = "Falta o Script do servidor"
+	end
+end)
+
+-- PÁGINA 3: animações (R15) | parado 1, parado 2, andar, correr, pular
+local PACKS = {
+	{"Ninja", 656117400, 656118341, 656121766, 656118852, 656117878},
+	{"Zumbi", 616158929, 616160636, 616168032, 616163682, 616161997},
+	{"Robô", 616088211, 616089559, 616095330, 616091570, 616090535},
+	{"Levitação", 616006778, 616008087, 616013216, 616010382, 616008936},
+	{"Estiloso", 616136790, 616138447, 616146177, 616140816, 616139451},
+	{"Super-herói", 616111295, 616111295, 616122287, 616117076, 616115533},
+	{"Brinquedo", 782841498, 782845736, 782843345, 782842708, 782847020},
+	{"Desenho", 742637544, 742638445, 742640026, 742638842, 742637942},
+}
+local CAMPOS = {{"idle", "Animation1"}, {"idle", "Animation2"}, {"walk", "WalkAnim"}, {"run", "RunAnim"}, {"jump", "JumpAnim"}}
+local pack
+
+local function animar(personagem)
+	local animate = personagem:WaitForChild("Animate", 10)
+	local humanoid = personagem:WaitForChild("Humanoid", 10)
+	if not pack or not animate or not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 then return end
+	for i, c in CAMPOS do
+		if pack[i + 1] then -- campo vazio não muda nada
+			animate:WaitForChild(c[1]):WaitForChild(c[2]).AnimationId = "rbxassetid://" .. pack[i + 1]
+		end
+	end
+	animate.Disabled = true
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, faixa in animator:GetPlayingAnimationTracks() do faixa:Stop() end
+	end
+	animate.Disabled = false
+end
+
+for _, item in PACKS do
+	opcao(texto("TextButton", item[1], pAnim), "anim", function()
+		pack = item
+		if player.Character then animar(player.Character) end
+	end)
+end
+
+-- um único ID de animação (vale pra parado, andar, correr e pular)
+local caixaAnim = texto("TextBox", "", pAnim, {PlaceholderText = "Animação ID", ClearTextOnFocus = false})
+caixaAnim.FocusLost:Connect(function()
+	local id = caixaAnim.Text:match("%d+")
+	if not id then return end
+	pack = {"Meu ID", id, id, id, id, id}
+	if player.Character then animar(player.Character) end
+end)
+
+local function preparar(personagem)
+	local humanoid = personagem:WaitForChild("Humanoid", 10)
+	if humanoid then
+		humanoid.StateChanged:Connect(function(_, estado)
+			if somLigado and estado == Enum.HumanoidStateType.Jumping then som:Play() end
+		end)
+	end
+	animar(personagem)
+end
+player.CharacterAdded:Connect(preparar)
+if player.Character then task.spawn(preparar, player.Character) end
+
+-- PÁGINA 4: fontes
+local fonte
+local function ajustar(o)
+	if fonte and not o:IsDescendantOf(gui) and (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) then
+		o.Font = fonte
+	end
+end
+local FONTES = {{"Pixel", "Arcade"}, {"Código", "Code"}, {"Terror", "Creepster"}, {"Máquina", "SpecialElite"},
+	{"Quadrinhos", "Bangers"}, {"Divertida", "LuckiestGuy"}, {"Cartoon", "Cartoon"}, {"Fantasia", "Fantasy"},
+	{"Sci-fi", "SciFi"}, {"Marcador", "PermanentMarker"}, {"À mão", "IndieFlower"}, {"Forte", "GothamBlack"}}
+for _, item in FONTES do
+	local f = Enum.Font[item[2]]
+	opcao(texto("TextButton", item[1], pFontes, {Font = f}), "fonte", function()
+		fonte = f
+		for _, o in playerGui:GetDescendants() do ajustar(o) end
+	end)
+end
+playerGui.DescendantAdded:Connect(ajustar)
+
+-- PÁGINA 5: créditos
+local pCreditos = pagina("Créditos", 5)
+texto("TextLabel", "Cláudio: criador do script", pCreditos)
+texto("TextLabel", "capai63 (moderador do script)", pCreditos)
+
+-- PÁGINA 6: céu (só muda na sua tela)
+local Lighting = game:GetService("Lighting")
+local pCeu = pagina("Céu", 6)
+local horaOriginal = Lighting.ClockTime
+local ceusOriginais = {}
+local ceu, ar
+
+local function ceuNormal()
+	if ceu then ceu:Destroy() end
+	if ar then ar:Destroy() end
+	ceu, ar = nil, nil
+	for _, o in ceusOriginais do o.Parent = Lighting end
+	ceusOriginais = {}
+	Lighting.ClockTime = horaOriginal
+end
+
+local function tirarCeus()
+	ceuNormal()
+	for _, o in Lighting:GetChildren() do
+		if o:IsA("Sky") or o:IsA("Atmosphere") then
+			table.insert(ceusOriginais, o)
+			o.Parent = nil
+		end
+	end
+end
+
+local CEUS = {
+	{"Noite estrelada", 0, nil},
+	{"Pôr do sol", 17.7, Color3.fromRGB(255, 150, 80)},
+	{"Céu de terror", 0, Color3.fromRGB(120, 10, 10)},
+	{"Verde agiota", 14, Color3.fromRGB(60, 160, 70)},
+	{"Rosa", 14, Color3.fromRGB(255, 140, 210)},
+}
+for _, item in CEUS do
+	opcao(texto("TextButton", item[1], pCeu), "ceu", function()
+		tirarCeus()
+		Lighting.ClockTime = item[2]
+		ceu = criar("Sky", {StarCount = 5000}, Lighting)
+		if item[3] then
+			ar = criar("Atmosphere", {Color = item[3], Decay = item[3], Density = 0.35, Haze = 2}, Lighting)
+		end
+	end)
+end
+
+local caixaCeu = texto("TextBox", "", pCeu, {PlaceholderText = "ID de textura pro céu", ClearTextOnFocus = false})
+local function ceuImagem(id)
+	tirarCeus()
+	local img = "rbxthumb://type=Asset&amp;id=" .. id .. "&amp;w=420&amp;h=420"
+	ceu = criar("Sky", {SkyboxBk = img, SkyboxDn = img, SkyboxFt = img,
+		SkyboxLf = img, SkyboxRt = img, SkyboxUp = img}, Lighting)
+end
+caixaCeu.FocusLost:Connect(function()
+	local id = caixaCeu.Text:match("%d+")
+	if id then ceuImagem(id) end
+end)
+local botaoNeco = texto("TextButton", "Céu do Neco Arc", pCeu)
+botaoNeco.Activated:Connect(function()
+	if IMAGEM_FECHADO ~= "" then
+		ceuImagem(IMAGEM_FECHADO)
+	else
+		botaoNeco.Text = "Cole o ID do Neco na página Início"
+	end
+end)
+opcao(texto("TextButton", "Céu normal", pCeu), "ceu", ceuNormal)
+
+-- PÁGINA 7: shaders (efeitos visuais só na sua tela)
+local pShader = pagina("Shaders", 7)
+local efeitos = {}
+local function semShader()
+	for _, e in efeitos do e:Destroy() end
+	efeitos = {}
+end
+local function efeito(classe, props)
+	table.insert(efeitos, criar(classe, props, game:GetService("Lighting")))
+end
+-- nome, saturação, contraste, cor, bloom, raios de sol, claridade, desfoque ao longe
+local RGB = Color3.fromRGB
+local SHADERS = {
+	{"Ultra realista", 0.12, 0.2, RGB(255, 244, 228), 0.5, 0.12, 0.05, 0.12},
+	{"Hora dourada", 0.25, 0.18, RGB(255, 214, 165), 0.8, 0.25, 0.1, 0.15},
+	{"Anime", 0.55, 0.12, RGB(255, 248, 255), 0.9, 0.08, 0.15, 0},
+	{"Sonho rosa", 0.2, 0.05, RGB(255, 210, 238), 1.2, 0.12, 0.12, 0.25},
+	{"Noite neon", 0.45, 0.3, RGB(190, 200, 255), 1.4, 0, -0.15, 0.1},
+	{"Cinema", -0.15, 0.3, RGB(225, 235, 255), 0.4, 0.05, -0.05, 0.3},
+	{"Verde agiota", 0.25, 0.18, RGB(205, 255, 195), 1, 0.15, 0.05, 0.1},
+	{"Preto e branco", -1, 0.3, RGB(255, 255, 255), 0.4, 0, 0, 0.1},
+}
+for _, item in SHADERS do
+	opcao(texto("TextButton", item[1], pShader), "shader", function()
+		semShader()
+		efeito("ColorCorrectionEffect", {Saturation = item[2], Contrast = item[3], TintColor = item[4],
+			Brightness = item[7] / 3})
+		efeito("BloomEffect", {Intensity = item[5], Size = 32, Threshold = 1.1})
+		efeito("SunRaysEffect", {Intensity = item[6], Spread = 0.8})
+		efeito("DepthOfFieldEffect", {FarIntensity = item[8], FocusDistance = 25,
+			InFocusRadius = 40, NearIntensity = 0})
+	end)
+end
+opcao(texto("TextButton", "Sem shader", pShader), "shader", semShader)
+
+-- outra forma: deslizar o dedo pro lado dentro da janela
+local deslize, inicioDeslize
+UIS.InputBegan:Connect(function(i)
+	if not janela.Visible or i.UserInputType ~= Enum.UserInputType.Touch then return end
+	local p, a, t = i.Position, janela.AbsolutePosition, janela.AbsoluteSize
+	if p.X &gt;= a.X and p.X &lt;= a.X + t.X and p.Y &gt;= a.Y and p.Y &lt;= a.Y + t.Y then
+		deslize, inicioDeslize = i, p
+	end
+end)
+UIS.InputEnded:Connect(function(i)
+	if i ~= deslize then return end
+	deslize = nil
+	local d = i.Position - inicioDeslize
+	if math.abs(d.X) &lt; 70 or math.abs(d.X) &lt; math.abs(d.Y) * 1.5 then return end
+	for n, pg in paginas do
+		if pg.Visible then
+			local nova = (n - 1 + (d.X &lt; 0 and 1 or -1)) % #paginas + 1
+			pg.Visible = false
+			paginas[nova].Visible = true
+			break
+		end
+	end
+end)
+
+-- PÁGINA 8: sobre
+local pSobre = pagina("Sobre", 8)
+texto("TextLabel", "Olá! Eu sou o moderador do script. Esse é um script de personalização: fontes, animações, som, céu, shaders e mais.",
+	pSobre, {Size = UDim2.new(1, -8, 0, 80), TextSize = 13})
+texto("TextLabel", "Esse script é novo. Se encontrar um bug, comente nesse Discord:", pSobre,
+	{Size = UDim2.new(1, -8, 0, 50), TextSize = 13})
+-- caixa só pra copiar o link
+texto("TextBox", "https://discord.gg/Kt7JsUgcr", pSobre,
+	{TextEditable = false, ClearTextOnFocus = false, TextColor3 = DOURADO})
+
+-- PÁGINA 9: música (só você ouve)
+local pMusica = pagina("Música", 9)
+local musica = criar("Sound", {Looped = true, Volume = 0.5}, gui)
+local caixaMusica = texto("TextBox", "", pMusica, {PlaceholderText = "ID da música", ClearTextOnFocus = false})
+texto("TextButton", "Tocar / pausar", pMusica).Activated:Connect(function()
+	local id = caixaMusica.Text:match("%d+")
+	if id and musica.SoundId ~= "rbxassetid://" .. id then
+		musica.SoundId = "rbxassetid://" .. id
+		musica:Play()
+	elseif musica.IsPlaying then
+		musica:Pause()
+	else
+		musica:Resume()
+	end
+end)
+for _, v in {{"Volume +", 0.1}, {"Volume -", -0.1}} do
+	texto("TextButton", v[1], pMusica).Activated:Connect(function()
+		musica.Volume = math.clamp(musica.Volume + v[2], 0, 1)
+	end)
+end
+
+-- PÁGINA 10: extras
+local pExtras = pagina("Extras", 10)
+local camera = workspace.CurrentCamera
+local fovOriginal = camera.FieldOfView
+local comRastro, comDinheiro = false, false
+local rastro = {}
+
+local function atualizarRastro()
+	for _, o in rastro do o:Destroy() end
+	rastro = {}
+	local raiz = player.Character and player.Character:WaitForChild("HumanoidRootPart", 10)
+	if not comRastro or not raiz then return end
+	local a = criar("Attachment", {Position = Vector3.new(0, 1, 0)}, raiz)
+	local b = criar("Attachment", {Position = Vector3.new(0, -1, 0)}, raiz)
+	local t = criar("Trail", {Attachment0 = a, Attachment1 = b, Color = ColorSequence.new(DOURADO, VERDE),
+		Lifetime = 0.8, LightEmission = 0.6}, raiz)
+	rastro = {a, b, t}
+end
+player.CharacterAdded:Connect(atualizarRastro)
+texto("TextButton", "Rastro dourado", pExtras).Activated:Connect(function()
+	comRastro = not comRastro
+	atualizarRastro()
+end)
+
+texto("TextButton", "Chuva de dinheiro", pExtras).Activated:Connect(function()
+	comDinheiro = not comDinheiro
+end)
+task.spawn(function()
+	while gui do
+		task.wait(0.25)
+		local cabeca = player.Character and player.Character:FindFirstChild("Head")
+		if comDinheiro and cabeca then
+			local nota = criar("BillboardGui", {Size = UDim2.fromScale(1, 1), Adornee = cabeca,
+				StudsOffset = Vector3.new(math.random(-30, 30) / 10, 4, 0)}, cabeca)
+			criar("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+				Text = "💵", TextScaled = true}, nota)
+			game:GetService("TweenService"):Create(nota, TweenInfo.new(1.5),
+				{StudsOffset = nota.StudsOffset - Vector3.new(0, 7, 0)}):Play()
+			game:GetService("Debris"):AddItem(nota, 1.5)
+		end
+	end
+end)
+
+local telaMira = criar("ScreenGui", {Name = "NecoMira", IgnoreGuiInset = true, ResetOnSpawn = false}, playerGui)
+local mira
+local function tirarMira()
+	if mira then mira:Destroy() end
+	mira = nil
+end
+local function porMira(classe, props)
+	tirarMira()
+	props.AnchorPoint = Vector2.new(0.5, 0.5)
+	props.Position = UDim2.fromScale(0.5, 0.5)
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	mira = criar(classe, props, telaMira)
+end
+local CURSORES = {
+	{"Ponto", "•"}, {"Cruz", "+"}, {"X", "✕"}, {"Círculo", "◯"}, {"Alvo", "◎"},
+	{"Losango", "◇"}, {"Estrela", "★"}, {"Coração", "♥"}, {"Pata", "🐾"}, {"Dinheiro", "$"},
+}
+for _, item in CURSORES do
+	texto("TextButton", "Cursor: " .. item[1], pExtras).Activated:Connect(function()
+		porMira("TextLabel", {Text = item[2], Size = UDim2.fromOffset(32, 32), TextSize = 24,
+			Font = Enum.Font.GothamBold, TextColor3 = DOURADO})
+	end)
+end
+texto("TextButton", "Cursor: Neco Arc", pExtras).Activated:Connect(function()
+	porMira("ImageLabel", {Image = "rbxthumb://type=Asset&amp;id=" .. IMAGEM_FECHADO .. "&amp;w=420&amp;h=420",
+		Size = UDim2.fromOffset(36, 36)})
+end)
+texto("TextButton", "Sem cursor", pExtras).Activated:Connect(tirarMira)
+
+for _, v in {{"Câmera mais longe (FOV +)", 10}, {"Câmera mais perto (FOV -)", -10}} do
+	texto("TextButton", v[1], pExtras).Activated:Connect(function()
+		camera.FieldOfView = math.clamp(camera.FieldOfView + v[2], 50, 120)
+	end)
+end
+
+-- partículas no personagem (uma por vez)
+local particula, tipoAtual
+local function tirarParticula()
+	if particula then particula:Destroy() end
+	particula = nil
+end
+local function por(item)
+	tirarParticula()
+	tipoAtual = item
+	local raiz = item and player.Character and player.Character:WaitForChild("HumanoidRootPart", 10)
+	if not raiz then return end
+	particula = criar("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/" .. item[2] .. "_main.dds",
+		Color = ColorSequence.new(item[3]), Rate = item[4], Speed = NumberRange.new(item[5]),
+		Acceleration = Vector3.new(0, item[6], 0), Lifetime = NumberRange.new(1, 2),
+		Size = NumberSequence.new(item[7], 0), SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 0.7}, raiz)
+end
+-- nome, textura, cor, quantidade, velocidade, gravidade, tamanho
+local PARTICULAS = {
+	{"Brilho dourado", "sparkles", Color3.fromRGB(255, 205, 60), 30, 3, 0, 0.6},
+	{"Aura verde", "smoke", Color3.fromRGB(60, 200, 90), 20, 1, 3, 2},
+	{"Fogo", "fire", Color3.fromRGB(255, 130, 30), 35, 2, 6, 1.5},
+	{"Fogo azul", "fire", Color3.fromRGB(60, 140, 255), 35, 2, 6, 1.5},
+	{"Neve", "sparkles", Color3.fromRGB(255, 255, 255), 40, 5, -6, 0.3},
+	{"Pétalas rosa", "sparkles", Color3.fromRGB(255, 130, 200), 25, 4, -3, 0.5},
+	{"Fumaça sombria", "smoke", Color3.fromRGB(40, 20, 60), 15, 1, 2, 2.5},
+}
+for _, item in PARTICULAS do
+	texto("TextButton", "Partícula: " .. item[1], pExtras).Activated:Connect(function()
+		por(item)
+		avisar(item[1] .. " ligado!")
+	end)
+end
+texto("TextButton", "Sem partícula", pExtras).Activated:Connect(function() por(nil) end)
+player.CharacterAdded:Connect(function() por(tipoAtual) end)
+gui.Destroying:Connect(function() por(nil) end)
+
+local modoFPS, desligados = false, {}
+local botaoFPS = texto("TextButton", "Modo FPS: DESLIGADO", pExtras)
+botaoFPS.Activated:Connect(function()
+	modoFPS = not modoFPS
+	botaoFPS.Text = "Modo FPS: " .. (modoFPS and "LIGADO" or "DESLIGADO")
+	if modoFPS then
+		semShader()
+		escolhas.shader = "Sem shader"
+		comRastro, comDinheiro = false, false
+		atualizarRastro()
+		por(nil)
+		for _, o in workspace:GetDescendants() do
+			if (o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Smoke") or o:IsA("Fire")) and o.Enabled then
+				o.Enabled = false
+				table.insert(desligados, o)
+			end
+		end
+	else
+		for _, o in desligados do o.Enabled = true end
+		desligados = {}
+	end
+	avisar(botaoFPS.Text)
+end)
+
+gui.Destroying:Connect(function()
+	for _, o in desligados do o.Enabled = true end
+	comRastro, comDinheiro = false, false
+	atualizarRastro()
+	telaMira:Destroy()
+	camera.FieldOfView = fovOriginal
+end)
+
+-- PÁGINA 11: temas e salvar
+local pTema = pagina("Temas", 11)
+local function cor(r, g, b) return Color3.fromRGB(r, g, b) end
+local TEMAS = {
+	{"Agiota", cor(45, 140, 55), cor(10, 24, 14), cor(24, 62, 32), cor(245, 200, 70)},
+	{"Rosa", cor(200, 70, 140), cor(32, 14, 24), cor(80, 34, 60), cor(255, 185, 220)},
+	{"Roxo", cor(120, 80, 200), cor(18, 12, 32), cor(48, 34, 80), cor(200, 175, 255)},
+	{"Escuro", cor(90, 90, 100), cor(12, 12, 14), cor(34, 34, 40), cor(225, 225, 230)},
+}
+for _, t in TEMAS do
+	opcao(texto("TextButton", t[1], pTema), "tema", function()
+		local antes = {VERDE, FUNDO, CARTAO, DOURADO}
+		VERDE, FUNDO, CARTAO, DOURADO = t[2], t[3], t[4], t[5]
+		for _, o in gui:GetDescendants() do
+			local props = o:IsA("UIStroke") and {"Color"} or o:IsA("ScrollingFrame") and {"BackgroundColor3", "ScrollBarImageColor3"}
+				or o:IsA("GuiObject") and {"BackgroundColor3"} or {}
+			if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then table.insert(props, "TextColor3") end
+			for _, prop in props do
+				local n = table.find(antes, o[prop])
+				if n then o[prop] = t[n + 1] end
+			end
+		end
+	end)
+end
+
+local function remoto()
+	return game:GetService("ReplicatedStorage"):FindFirstChild("NecoSalvar")
+end
+local botaoSalvar = texto("TextButton", "Salvar configurações", pTema, {BackgroundColor3 = VERDE})
+botaoSalvar.Activated:Connect(function()
+	local r = remoto()
+	local ok, salvou = pcall(function() return r:InvokeServer(escolhas) end)
+	botaoSalvar.Text = (r and ok and salvou) and "Salvo!" or "Não salvou (veja o Script do servidor)"
+end)
+
+-- DETALHES: ícones, explicações, aba destacada e informações ao vivo
+criar("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 170))}, janela)
+
+local TITULOS = {
+	{"🏠", "Seu perfil e informações da partida"},
+	{"🔊", "Ligue o som do pulo ou troque o ID"},
+	{"💃", "Escolha um pack (precisa de R15)"},
+	{"🔤", "Toque pra trocar as fontes da tela"},
+	{"⭐", "Quem fez o Neco Hub"},
+	{"☁️", "Céus que só você vê"},
+	{"✨", "Deixe o gráfico mais bonito"},
+	{"💬", "Quem eu sou e onde avisar bugs"},
+	{"🎵", "Toque sua música"},
+	{"💸", "Rastro, dinheiro, mira e câmera"},
+	{"🎨", "Mude as cores e salve"},
+}
+local abas = {}
+for _, o in menu:GetChildren() do
+	if o:IsA("TextButton") then abas[o.LayoutOrder] = o end
+end
+for n, info in TITULOS do
+	local aba, pg = abas[n], paginas[n]
+	local nome = aba.Text
+	aba.Text = info[1] .. " " .. nome
+	texto("TextLabel", info[1] .. " " .. string.upper(nome) .. "\n" .. info[2], pg,
+		{LayoutOrder = -10, Size = UDim2.new(1, -8, 0, 44), TextSize = 12,
+		TextColor3 = DOURADO, BackgroundColor3 = FUNDO})
+	local function destacar()
+		aba.BackgroundColor3 = pg.Visible and VERDE or CARTAO
+	end
+	pg:GetPropertyChangedSignal("Visible"):Connect(destacar)
+	destacar()
+end
+
+local info = texto("TextLabel", "", inicio, {Size = UDim2.new(1, -8, 0, 64), TextSize = 13})
+local entrou, quadros = os.clock(), 0
+game:GetService("RunService").RenderStepped:Connect(function()
+	quadros += 1
+end)
+task.spawn(function()
+	while task.wait(1) do
+		local t = math.floor(os.clock() - entrou)
+		info.Text = string.format("FPS: %d\nJogadores: %d/%d\nTempo com o hub: %02d:%02d",
+			quadros, #Players:GetPlayers(), Players.MaxPlayers, t // 60, t % 60)
+		quadros = 0
+	end
+end)
+
+-- carrega o que foi salvo
+task.spawn(function()
+	local r = game:GetService("ReplicatedStorage"):WaitForChild("NecoSalvar", 5)
+	if not r then return end
+	local ok, dados = pcall(function() return r:InvokeServer() end)
+	if ok and dados then
+		for grupo, nome in dados do
+			local fn = aplicadores[grupo .. "|" .. nome]
+			if fn then
+				escolhas[grupo] = nome
+				task.spawn(fn)
+			end
+		end
+	end
+end)
+
+-- botão do Neco Arc (toque abre, arraste move)
+local botao = criar("ImageButton", {Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0, 20, 0.35, 0),
+	BackgroundColor3 = VERDE}, gui)
+criar("UIStroke", {Color = DOURADO, Thickness = 2}, botao)
+botao:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0) -- redondo
+local function imagem()
+	local id = (janela.Visible and IMAGEM_ABERTO ~= "") and IMAGEM_ABERTO or IMAGEM_FECHADO
+	botao.Image = id ~= "" and ("rbxthumb://type=Asset&amp;id=" .. id .. "&amp;w=420&amp;h=420") or ""
+end
+imagem()
+
+-- campo na página Início pra colar o ID do Neco Arc
+local caixaImg = texto("TextBox", "", inicio, {PlaceholderText = "Cole o ID da imagem do Neco Arc",
+	ClearTextOnFocus = false})
+caixaImg.FocusLost:Connect(function()
+	local id = caixaImg.Text:match("%d+")
+	if id then
+		IMAGEM_FECHADO = id
+		imagem()
+	end
+end)
+
+local toque, comeco, origem, arrastou
+botao.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+		toque, comeco, origem, arrastou = i, i.Position, botao.Position, false
+	end
+end)
+UIS.InputChanged:Connect(function(i)
+	if toque and (i == toque or i.UserInputType == Enum.UserInputType.MouseMovement) then
+		local d = i.Position - comeco
+		if d.Magnitude &gt; 8 then arrastou = true end
+		if arrastou then
+			botao.Position = UDim2.new(origem.X.Scale, origem.X.Offset + d.X, origem.Y.Scale, origem.Y.Offset + d.Y)
+		end
+	end
+end)
+UIS.InputEnded:Connect(function(i)
+	if i ~= toque then return end
+	toque = nil
+	if not arrastou then
+		janela.Visible = not janela.Visible
+		imagem()
+	end
+end)
+
+minimizar.Activated:Connect(function()
+	janela.Visible = false
+	imagem()
+end)
+fechar.Activated:Connect(function()
+	somLigado, fonte, pack = false, nil, nil
+	ceuNormal()
+	semShader()
+	gui:Destroy()
+end)
+
+gui.Parent = playerGui
+
+-- tela de carregamento
+botao.Visible = false
+local carregando = criar("Frame", {Size = UDim2.fromOffset(220, 170), AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 24, 14), ZIndex = 10}, gui)
+criar("ImageLabel", {Size = UDim2.fromOffset(90, 90), Position = UDim2.new(0.5, -45, 0, 12),
+	BackgroundTransparency = 1, Image = botao.Image, ZIndex = 11}, carregando)
+criar("TextLabel", {Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 108), ZIndex = 11,
+	BackgroundTransparency = 1, Text = "Carregando Neco Hub...", Font = Enum.Font.GothamBold,
+	TextSize = 14, TextColor3 = Color3.fromRGB(255, 240, 170)}, carregando)
+local barra = criar("Frame", {Size = UDim2.fromOffset(0, 8), Position = UDim2.fromOffset(20, 146),
+	BackgroundColor3 = Color3.fromRGB(245, 200, 70), ZIndex = 11}, carregando)
+local enchendo = game:GetService("TweenService"):Create(barra, TweenInfo.new(2), {Size = UDim2.fromOffset(180, 8)})
+enchendo:Play()
+enchendo.Completed:Connect(function()
+	carregando:Destroy()
+	botao.Visible = true
+	avisar("Neco Hub pronto!")
+end)
+</textarea>
+<h2>Script de salvar</h2>
+<p>Só se quiser salvar: cole num Script em ServerScriptService e ative o acesso aos serviços de API.</p>
+<button class="botao" data-de="c2">Copiar código</button>
+<textarea id="c2" readonly spellcheck="false" aria-label="Script de salvar">-- SCRIPT (não LocalScript) em ServerScriptService
+-- Ative: Game Settings &gt; Security &gt; Enable Studio Access to API Services
+local dados = game:GetService("DataStoreService"):GetDataStore("NecoHub")
+local remoto = Instance.new("RemoteFunction")
+remoto.Name = "NecoSalvar"
+remoto.Parent = game:GetService("ReplicatedStorage")
+
+local GRUPOS = {"fonte", "anim", "ceu", "shader", "tema"}
+
+remoto.OnServerInvoke = function(player, novo)
+	local chave = "u" .. player.UserId
+	if novo == nil then
+		local ok, salvo = pcall(dados.GetAsync, dados, chave)
+		return ok and salvo or nil
+	end
+	if type(novo) ~= "table" then return false end
+	local limpo = {}
+	for _, g in GRUPOS do
+		local v = novo[g]
+		if type(v) == "string" and #v &lt;= 40 then limpo[g] = v end
+	end
+	return (pcall(dados.SetAsync, dados, chave, limpo))
+end
+</textarea>
+<h2>O que dá pra mudar</h2>
+<dl>
+<div class="linha"><dt>Fontes</dt><dd>12 estilos, do pixel ao terror.</dd></div>
+<div class="linha"><dt>Animações</dt><dd>8 packs para avatar R15.</dd></div>
+<div class="linha"><dt>Sons</dt><dd>Som no pulo e música.</dd></div>
+<div class="linha"><dt>Céu</dt><dd>Céus prontos e o céu do Neco Arc.</dd></div>
+<div class="linha"><dt>Shaders</dt><dd>Cores, brilho e raios de sol.</dd></div>
+<div class="linha"><dt>Extras</dt><dd>Partículas, rastro, cursores e chuva de dinheiro.</dd></div>
+<div class="linha"><dt>Temas</dt><dd>Agiota, Rosa, Roxo e Escuro.</dd></div>
+</dl>
+
+<h2>Novidades</h2>
+<p>28/12/2026: partículas, cursores, modo FPS, tela de carregamento, avisos, música e temas.</p>
+
+<h2>Achou um bug?</h2>
+<p>Comente no nosso Discord.</p>
+<a class="botao" href="https://discord.gg/Kt7JsUgcr" target="_blank" rel="noopener">Entrar no Discord</a>
+
+<h2>Créditos</h2>
+<p>Cláudio, criador do script.<br>capai63, moderador do script.</p>
+</main>
+<script>
+document.querySelectorAll('button[data-de]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var t = document.getElementById(b.dataset.de);
+    function manual() { t.focus(); t.select(); b.textContent = 'Selecionado: toque em copiar'; }
+    try {
+      navigator.clipboard.writeText(t.value).then(function () { b.textContent = 'Código copiado'; }, manual);
+    } catch (e) { manual(); }
+  });
+});
+</script>
+</body>
+</html>
